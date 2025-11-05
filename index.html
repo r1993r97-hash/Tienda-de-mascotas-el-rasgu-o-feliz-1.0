@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tienda de mascotas – El Rasguño Feliz</title>
+  <style>
+    :root{
+      /* Paleta neón (aplicada como acentos, sin romper legibilidad) */
+      --bg:#f6f7fb;              /* fondo claro para contraste */
+      --text:#202430;            /* texto principal */
+      --muted:#5b6475;           /* texto secundario */
+      --card:#ffffff;            /* tarjetas */
+      --border:#e6e8ef;          
+      --neon-1:#21f3a3;          /* verde neón */
+      --neon-2:#00d4ff;          /* cian neón */
+      --neon-3:#ff3df0;          /* magenta neón */
+      --ok:#28a745;              /* éxito accesible */
+      --danger:#dc3545;          /* peligro accesible */
+      --brand:#7b5cff;           /* acento morado suave */
+    }
+    *{box-sizing:border-box}
+    body{
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      text-align: center;
+    }
+    h1{
+      color:#1e2230;
+      line-height:1.2;
+      margin-bottom:14px;
+      text-shadow: 0 0 12px rgba(123,92,255,.25);
+    }
+
+    /* Grid de productos */
+    #productos{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px;align-items:stretch;margin: 0 auto;max-width:1100px}
+    .producto{
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      position: relative;
+      box-shadow: 0 4px 14px rgba(0,0,0,.04), 0 0 0px 1px rgba(33,243,163,.0);
+      transition: box-shadow .2s ease, transform .2s ease;
+    }
+    .producto:focus-within, .producto:hover{
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(0,0,0,.08), 0 0 18px rgba(0,212,255,.25);
+    }
+    .producto img{
+      width:100%;height:160px;object-fit:cover;border-radius:10px;background:#f0f0f0
+    }
+    .producto h3{margin:10px 0 6px}
+    .producto p{margin:0;color:var(--muted)}
+
+    .btn, .carrito button{
+      display:inline-block;
+      border:none;cursor:pointer;border-radius:10px;padding:10px 12px;margin-top:8px;color:#fff;
+      background: linear-gradient(90deg, var(--brand), var(--neon-2));
+      box-shadow: 0 0 14px rgba(33,243,163,.0), 0 0 18px rgba(0,212,255,.2) inset;
+      transition: filter .2s ease, transform .05s ease;
+    }
+    .btn:hover, .carrito button:hover{filter:brightness(.95)}
+    .btn:active, .carrito button:active{transform:translateY(1px)}
+
+    /* Carrito */
+    .carrito{
+      margin: 30px auto 0; padding: 16px; background:#fff; border-radius: 14px; text-align:left; display:inline-block;
+      border:1px solid var(--border);
+      box-shadow:0 6px 20px rgba(0,0,0,.05);
+      min-width: 320px; max-width: 560px;
+    }
+    .carrito h2{margin:0 0 10px; color:#111}
+    .carrito ul{padding-left:18px}
+
+    .carrito .vaciar{background: linear-gradient(90deg, var(--danger), #ff6b6b)}
+    .carrito .finalizar{background: linear-gradient(90deg, var(--ok), var(--neon-1))}
+
+    /* Área de pago */
+    #pago{
+      margin-top: 14px; border-top:1px dashed var(--border); padding-top:12px
+    }
+    #paypal-button-container, #paypal-card-container{margin-top:10px}
+    .pay-row{display:grid;grid-template-columns:1fr;gap:10px;margin-top:8px}
+    @media(min-width:520px){.pay-row{grid-template-columns:1fr 1fr}}
+    .pay-row strong{display:block;margin-top:6px}
+
+    /* Pequeño resaltado del total */
+    .total-line strong{
+      background:linear-gradient(90deg, rgba(33,243,163,.18), rgba(0,212,255,.18));
+      padding:4px 8px;border-radius:8px
+    }
+
+    /* Accesibilidad básica */
+    button:focus{outline:3px solid var(--neon-3); outline-offset:2px}
+  </style>
+</head>
+<body>
+  <h1>😻🐹 Tienda de mascotas El Rasguño Feliz 🦊🐔</h1>
+
+  <div id="productos"></div>
+
+  <div class="carrito" aria-live="polite">
+    <h2>🧾 Carrito de Compras</h2>
+    <ul id="lista-carrito"></ul>
+    <p class="total-line"><strong>Total: <span id="total">$0.00</span></strong></p>
+    <button class="vaciar" onclick="vaciarCarrito()">🧼 Vaciar Carrito</button>
+    <button class="finalizar" id="btn-finalizar" onclick="finalizarCompra()">✅ Finalizar Compra</button>
+
+    <!-- Métodos de pago -->
+    <div id=\"pago\">
+      <p style=\"margin:0;color:var(--muted)\">Métodos de pago (monto del carrito requerido):</p>
+      <div class=\"pay-row\">
+        <div>
+          <strong>PayPal</strong>
+          <div id=\"paypal-button-container\" hidden></div>
+        </div>
+        <div>
+          <strong>Tarjeta débito/crédito</strong>
+          <div id=\"paypal-card-container\" hidden></div>
+        </div>
+      </div>
+    </div>
+      <div id="paypal-card-container" hidden></div>
+    </div>
+  </div>
+
+  <!-- SDK PayPal Sandbox. NOTA: PayPal no admite COP como moneda de cargo directo; usamos USD para la orden y mostramos COP en la UI. -->
+  <script src="https://www.paypal.com/sdk/js?client-id=sb&components=buttons&enable-funding=card&disable-funding=paylater&intent=CAPTURE"></script>
+
+  <script>
+  // ======== Datos ========
+  const productos = [
+    { id: 1, nombre: "Gatos persas",    precio: 2100000, imagen: "https://i.pinimg.com/736x/e1/12/05/e1120525d8069674d2e7cf6b841bd020.jpg" },
+    { id: 2, nombre: "Tlacuache",       precio: 6500000, imagen: "https://img.chilango.com/2022/11/tlacuaches-cacomixtles.png" },
+    { id: 3, nombre: "Gatos egipcios",  precio: 7000000, imagen: "https://i0.wp.com/codigoespagueti.com/wp-content/uploads/2021/06/sean-ray-lord-beerus-fanartbysean-ray02-1250.jpg?resize=1250%2C1255&ssl=1" },
+    { id: 4, nombre: "Lobo siberiano",  precio: 1200000, imagen: "https://www.hola.com/horizon/square/2ba9dcaea342-husky-t.jpg" },
+    { id: 5, nombre: "Cobra",           precio: 10000000, imagen: "https://content.nationalgeographic.com.es/medio/2021/12/29/cobra-real-ophiophagus-hannah-considerada-la-serpiente-mas-venenosa-del-mundo_851eef1d_800x800.jpg" }
+  ];
+
+  const carrito = [];
+
+  const contenedorProductos = document.getElementById("productos");
+  const listaCarrito = document.getElementById("lista-carrito");
+  const totalCarrito = document.getElementById("total");
+  const paypalBtnContainer = document.getElementById('paypal-button-container');
+  const paypalCardContainer = document.getElementById('paypal-card-container');
+
+  // Formato COP para UI
+  const moneyCOP = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+
+  // Conversión COP->USD para procesar en PayPal sandbox (ajusta la tasa según tu día)
+  const COP_TO_USD = 1/4000; // ≈ 1 USD = 4000 COP
+
+  function copToUsd(valueCOP){
+    return Math.max(1, (valueCOP * COP_TO_USD)); // mínimo 1 USD para evitar 0 en sandbox
+  }
+
+  function mostrarProductos() {
+    productos.forEach(prod => {
+      const div = document.createElement("div");
+      div.className = "producto";
+      div.innerHTML = `
+        <img src="${prod.imagen}" alt="${prod.nombre}">
+        <h3>${prod.nombre}</h3>
+        <p>Precio: ${moneyCOP.format(prod.precio)}</p>
+        <button class="btn" onclick="agregarAlCarrito(${prod.id})">Agregar al carrito</button>
+      `;
+      contenedorProductos.appendChild(div);
+    });
+  }
+
+  function agregarAlCarrito(id) {
+    const productoExistente = carrito.find(p => p.id === id);
+    if (productoExistente) {
+      productoExistente.cantidad++;
+    } else {
+      const producto = productos.find(p => p.id === id);
+      carrito.push({ ...producto, cantidad: 1 });
+    }
+    actualizarCarrito();
+  }
+
+  function actualizarCarrito() {
+    listaCarrito.innerHTML = "";
+    let total = 0;
+    let totalItems = 0;
+
+    carrito.forEach(item => {
+      const li = document.createElement("li");
+      li.textContent = `${item.nombre} x${item.cantidad} - ${moneyCOP.format(item.precio * item.cantidad)}`;
+      listaCarrito.appendChild(li);
+      total += item.precio * item.cantidad;
+      totalItems += item.cantidad;
+    });
+
+    totalCarrito.textContent = moneyCOP.format(total);
+    actualizarTituloCarrito(totalItems);
+    renderPaymentButtons(total);
+  }
+
+  function actualizarTituloCarrito(cantidad) {
+    const titulo = document.querySelector(".carrito h2");
+    titulo.textContent = `🧾 Carrito de Compras (${cantidad})`;
+  }
+
+  function vaciarCarrito() {
+    if (confirm("¿Estás seguro de que quieres vaciar el carrito?")) {
+      carrito.length = 0;
+      actualizarCarrito();
+    }
+  }
+
+  function finalizarCompra() {
+    if (carrito.length === 0) {
+      alert("El carrito está vacío. Agrega productos antes de finalizar la compra.");
+      return;
+    }
+
+    alert("🎉 ¡Gracias por tu compra! Esta es una simulación de checkout interno.");
+    carrito.length = 0;
+    actualizarCarrito();
+  }
+
+  function renderPaymentButtons(totalCOP){
+    const show = totalCOP > 0;
+    paypalBtnContainer.hidden = !show;
+    paypalCardContainer.hidden = !show;
+
+    // Limpia renders previos
+    paypalBtnContainer.innerHTML = '';
+    paypalCardContainer.innerHTML = '';
+
+    if(!show) return;
+
+    const totalUSD = copToUsd(totalCOP).toFixed(2);
+
+    // Botón PayPal (saldo/cuenta PayPal)
+    paypal.Buttons({
+      style: { layout: 'horizontal', color: 'gold', label: 'paypal', shape: 'rect' },
+      createOrder: function(data, actions){
+        return actions.order.create({
+          purchase_units: [{ amount: { currency_code: 'USD', value: totalUSD } }]
+        });
+      },
+      onApprove: function(data, actions){
+        return actions.order.capture().then(function(){
+          alert('✅ Pago PayPal aprobado (sandbox).');
+          carrito.length = 0; actualizarCarrito();
+        });
+      },
+      onError: function(err){ console.error(err); alert('⚠️ Error en PayPal (sandbox). Reintenta.'); }
+    }).render('#paypal-button-container');
+
+    // Botón Tarjeta (vía flujo de tarjeta de PayPal si está disponible en tu región)
+    paypal.Buttons({
+      fundingSource: paypal.FUNDING.CARD,
+      style: { layout: 'horizontal', color: 'blue', label: 'pay', shape: 'rect' },
+      createOrder: function(data, actions){
+        return actions.order.create({
+          purchase_units: [{ amount: { currency_code: 'USD', value: totalUSD } }]
+        });
+      },
+      onApprove: function(data, actions){
+        return actions.order.capture().then(function(){
+          alert('✅ Pago con tarjeta aprobado (sandbox).');
+          carrito.length = 0; actualizarCarrito();
+        });
+      },
+      onError: function(err){ console.error(err); alert('⚠️ Error al pagar con tarjeta (sandbox).'); }
+    }).render('#paypal-card-container');
+  }
+
+  // Botón finalizar compra estilo (mantener visible aunque existan botones externos)
+  const botonFinalizar = document.getElementById('btn-finalizar');
+
+  // Inicializa
+  mostrarProductos();
+  actualizarCarrito();
+  </script>
+</body>
+</html>
